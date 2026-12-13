@@ -77,6 +77,16 @@ dialog{border:0;border-radius:14px;background:var(--bar);color:var(--ink);width:
 #counter input[type=number]{width:52px;height:34px;border-radius:18px}
 #status{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom));z-index:4;width:max-content;max-width:92vw;padding:6px 14px;border-radius:18px;background:var(--bar);box-shadow:0 1px 6px #0004}
 #status:empty{display:none}
+#fabs{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;display:flex;gap:10px}
+#fabs .o{width:56px;height:56px}
+#fabs .o svg{width:28px;height:28px}
+#addmenu{position:absolute;right:0;bottom:66px;display:flex;flex-direction:column;width:max-content;padding:8px;border-radius:16px;background:var(--bar);box-shadow:0 4px 18px #0005}
+#addmenu button{height:48px;text-align:left;padding:0 16px}
+#askdlg{padding:20px}
+#asktext{text-align:center;font-size:19px;margin:12px 0 36px}
+.row.corners{justify-content:space-between;margin:0}
+.row.corners button{min-width:150px;height:60px;font-size:20px;border-radius:14px;background:#8883}
+.row.corners button.main{background:var(--on)}
 dialog::backdrop{background:#0007}
 textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,sans-serif;border:1px solid #8888;border-radius:9px;padding:8px;background:#fff;color:#111;overflow:auto;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
@@ -84,11 +94,11 @@ textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,san
 <nav id="tabbar"><div id="filetabs" role="tablist"></div><button id="newtab" aria-label="Новая тетрадь" title="Новая тетрадь">+</button></nav>
 <header><div class="group"><button id="open" class="o " aria-label="Открыть файл" title="Открыть файл"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v12H3z"/></svg></button><button id="save" class="o " aria-label="Сохранить" title="Сохранить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg></button><button id="gal" class="o " aria-label="Галерея страниц" title="Галерея страниц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button></div><div class="group right"><button data-tool="pen" aria-pressed="true" class="o " aria-label="Ручка" title="Ручка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg></button><button data-tool="marker" aria-pressed="false" class="o " aria-label="Маркер" title="Маркер"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l8-10 5 4-8 10zM7 14l-2 5 7-1M3 22h18"/></svg></button><button data-tool="eraser" aria-pressed="false" class="o " aria-label="Ластик" title="Ластик"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l10-10 7 7-8 8H8zM8 10l7 7M12 20h9"/></svg></button><button data-tool="text" aria-pressed="false" class="o " aria-label="Текст" title="Текст"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V4h14v3M12 4v16M9 20h6"/></svg></button><button data-tool="copy" aria-pressed="false" class="o " aria-label="Скопировать фрагмент" title="Скопировать фрагмент"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M11 4h2M11 20h2M4 11v2M20 11v2"/></svg></button><button data-tool="select" aria-pressed="false" class="o " aria-label="Выбрать и переместить" title="Выбрать и переместить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l13 10h-6l3 7-3 1-3-7-4 4z"/></svg></button><button id="colorbtn" class="o" aria-label="Цвет и толщина" title="Цвет и толщина" aria-expanded="false"><span id="swatch"></span></button><button id="pastebtn" class="o" aria-label="Вставить" title="Вставить" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M9 3h6v4H9zM9 13h6M9 17h6"/></svg></button><button id="del" hidden class="o " aria-label="Удалить объект" title="Удалить объект"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button><button id="undo" class="o " aria-label="Отменить" title="Отменить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 010 12"/></svg></button><button id="redo" class="o " aria-label="Вернуть" title="Вернуть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l5 5-5 5M20 10H10a6 6 0 000 12"/></svg></button><button id="finger" aria-pressed="true" class="o " aria-label="Писать пальцем" title="Писать пальцем"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V5a2 2 0 014 0v6l5 1.500q2 .5 1.5 3L18 21h-7l-6-7q1-2 4 0"/></svg></button></div><div id="pop" hidden><div id="colors"></div><label>Толщина <input id="size" type="range" min="1" max="10" step="0.5" value="3"></label></div><div id="pastemenu" hidden><button id="paste" disabled>Скопированный фрагмент</button><button id="clip">Из другого приложения</button></div><input id="file" type="file" multiple hidden></header>
 <div id="work">
-<section class="pane" id="notepane" ><main><div class="sheet"><canvas></canvas></div></main><div id="counter"><input data-a="goto" type="number" inputmode="numeric" min="1" aria-label="Номер страницы"><span data-a="total"></span></div></section>
+<section class="pane" id="notepane" ><main><div class="sheet"><canvas></canvas></div></main><div id="fabs"><div id="addmenu" hidden><button data-new="grid">Клетчатый лист</button><button data-new="lines">Линованный лист</button><button data-new="blank">Белый лист</button></div><button id="addbtn" class="o" aria-label="Новый лист" title="Новый лист" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="pagedel" class="o" aria-label="Удалить лист" title="Удалить лист"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div><div id="counter"><input data-a="goto" type="number" inputmode="numeric" min="1" aria-label="Номер страницы"><span data-a="total"></span></div></section>
 </div>
 <div id="status" role="status"></div>
 <div id="gallery" hidden><div class="ghead"><button id="gname" aria-label="Переименовать тетрадь"></button><span class="gbtns"><button id="gdel" hidden aria-label="Удалить выбранные">🗑</button><button id="gsplit" hidden aria-label="Выделить в отдельную тетрадь">＋</button><select id="paper" aria-label="Бумага текущего листа"><option value="grid">Клетка</option><option value="lines">Линейка</option><option value="blank">Белый</option></select><button id="gsel">Выбрать</button><button id="gclose">Закрыть</button></span></div><div id="thumbs"></div><div id="trash" hidden><span>🗑 Удалить</span><span>🗑 Удалить</span></div><button id="addhere" class="main" hidden>+ Добавить лист</button></div>
-<dialog id="askdlg"><p id="asktext"></p><div class="row"><button id="askno">Нет</button><button id="askyes" class="main">Да</button></div></dialog>
+<dialog id="askdlg"><p id="asktext"></p><div class="row corners"><button id="askno">Нет</button><button id="askyes" class="main">Да</button></div></dialog>
 <dialog id="renamedlg"><div class="row top"><button id="rcancel">Отмена</button><button id="rok" class="main">Готово</button></div><input id="rin" type="text" aria-label="Название тетради"></dialog>
 <dialog id="textdlg"><textarea id="textin" aria-label="Текст"></textarea><div class="row bottom"><button id="tcancel">Отмена</button><button id="tok" class="main">Готово</button></div></dialog>
 <dialog id="savedlg"><p id="savewhat"></p><div class="row">
@@ -644,7 +654,7 @@ document.querySelectorAll('[data-tool]').forEach(t=>t.onclick=()=>setTool(t.data
  d.onclick=()=>{color=col;$('swatch').style.background=col;document.querySelectorAll('.dot').forEach(x=>x.setAttribute('aria-pressed',x===d));$('pop').hidden=true;$('colorbtn').setAttribute('aria-expanded',false)};$('colors').appendChild(d);
 });
 $('swatch').style.background=color;
-function menus(open){for(const [m,b] of [['pop','colorbtn'],['pastemenu','pastebtn']]){$(m).hidden=m!==open;$(b).setAttribute('aria-expanded',m===open)}}
+function menus(open){for(const [m,b] of [['pop','colorbtn'],['pastemenu','pastebtn'],['addmenu','addbtn']]){$(m).hidden=m!==open;$(b).setAttribute('aria-expanded',m===open)}}
 $('colorbtn').onclick=()=>menus($('pop').hidden?'pop':null);
 $('pastebtn').onclick=()=>menus($('pastemenu').hidden?'pastemenu':null);
 $('finger').onclick=()=>setFinger(!finger);
@@ -655,6 +665,15 @@ function go(p,n){if(op||busy)return;const d=tab();d.page=Math.max(0,Math.min(d.p
  const p=note,f=a=>p.el.querySelector('[data-a='+a+']');
  f('goto').onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();go(p,n?n-1:tab().page)};
 }
+$('addbtn').onclick=()=>menus($('addmenu').hidden?'addmenu':null);
+document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{menus();if(busy||op)return;tab().pages.splice(tab().page+1,0,blank(b.dataset.new));go(note,tab().page+1)});
+$('pagedel').onclick=async()=>{
+ menus();if(busy||op)return;
+ const d=tab(),q=page();
+ if(!await ask('Удалить лист '+(d.page+1)+'?'))return;
+ d.pages=d.pages.filter(p=>p!==q);if(!d.pages.length)d.pages=[blank(q.bg?'grid':q.paper)];
+ go(note,d.page);
+};
 $('newtab').onclick=()=>{if(busy||op)return;book.tabs.push(newTab(freeName('Тетрадь')));switchTab(book.tabs.length-1)};
 const armed=new Map();
 function twice(k,msg){if(Date.now()-(armed.get(k)||0)>3000){armed.set(k,Date.now());say(msg);return false}armed.delete(k);say('');return true}
