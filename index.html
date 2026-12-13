@@ -73,6 +73,10 @@ dialog{border:0;border-radius:14px;background:var(--bar);color:var(--ink);width:
 #addhere{position:fixed;width:170px;z-index:15;box-shadow:0 4px 16px #0006}
 #rin{width:100%;font-size:18px;padding:8px;border-radius:9px;border:1px solid #8888;background:#fff;color:#111;-webkit-user-select:text;user-select:text}
 .row.bottom{justify-content:space-between;margin:56px 0 0}
+#counter{position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));z-index:4;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 4px;border-radius:22px;background:var(--bar);box-shadow:0 1px 6px #0004}
+#counter input[type=number]{width:52px;height:34px;border-radius:18px}
+#status{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom));z-index:4;width:max-content;max-width:92vw;padding:6px 14px;border-radius:18px;background:var(--bar);box-shadow:0 1px 6px #0004}
+#status:empty{display:none}
 dialog::backdrop{background:#0007}
 textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,sans-serif;border:1px solid #8888;border-radius:9px;padding:8px;background:#fff;color:#111;overflow:auto;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
@@ -80,10 +84,10 @@ textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,san
 <nav id="tabbar"><div id="filetabs" role="tablist"></div><button id="newtab" aria-label="Новая тетрадь" title="Новая тетрадь">+</button></nav>
 <header><div class="group"><button id="open" class="o " aria-label="Открыть файл" title="Открыть файл"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v12H3z"/></svg></button><button id="save" class="o " aria-label="Сохранить" title="Сохранить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg></button><button id="gal" class="o " aria-label="Галерея страниц" title="Галерея страниц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button></div><div class="group right"><button data-tool="pen" aria-pressed="true" class="o " aria-label="Ручка" title="Ручка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg></button><button data-tool="marker" aria-pressed="false" class="o " aria-label="Маркер" title="Маркер"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l8-10 5 4-8 10zM7 14l-2 5 7-1M3 22h18"/></svg></button><button data-tool="eraser" aria-pressed="false" class="o " aria-label="Ластик" title="Ластик"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l10-10 7 7-8 8H8zM8 10l7 7M12 20h9"/></svg></button><button data-tool="text" aria-pressed="false" class="o " aria-label="Текст" title="Текст"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V4h14v3M12 4v16M9 20h6"/></svg></button><button data-tool="copy" aria-pressed="false" class="o " aria-label="Скопировать фрагмент" title="Скопировать фрагмент"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M11 4h2M11 20h2M4 11v2M20 11v2"/></svg></button><button data-tool="select" aria-pressed="false" class="o " aria-label="Выбрать и переместить" title="Выбрать и переместить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l13 10h-6l3 7-3 1-3-7-4 4z"/></svg></button><button id="colorbtn" class="o" aria-label="Цвет и толщина" title="Цвет и толщина" aria-expanded="false"><span id="swatch"></span></button><button id="pastebtn" class="o" aria-label="Вставить" title="Вставить" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M9 3h6v4H9zM9 13h6M9 17h6"/></svg></button><button id="del" hidden class="o " aria-label="Удалить объект" title="Удалить объект"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button><button id="undo" class="o " aria-label="Отменить" title="Отменить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 010 12"/></svg></button><button id="redo" class="o " aria-label="Вернуть" title="Вернуть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l5 5-5 5M20 10H10a6 6 0 000 12"/></svg></button><button id="finger" aria-pressed="true" class="o " aria-label="Писать пальцем" title="Писать пальцем"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V5a2 2 0 014 0v6l5 1.500q2 .5 1.5 3L18 21h-7l-6-7q1-2 4 0"/></svg></button></div><div id="pop" hidden><div id="colors"></div><label>Толщина <input id="size" type="range" min="1" max="10" step="0.5" value="3"></label></div><div id="pastemenu" hidden><button id="paste" disabled>Скопированный фрагмент</button><button id="clip">Из другого приложения</button></div><input id="file" type="file" multiple hidden></header>
 <div id="work">
-<section class="pane" id="notepane" ><main><div class="sheet"><canvas></canvas></div></main><footer><button data-a="prev" aria-label="Предыдущая страница">‹</button><input data-a="goto" type="number" inputmode="numeric" min="1" aria-label="Номер страницы"><span data-a="total"></span><button data-a="next" aria-label="Следующая страница">›</button><button id="add">+ Страница</button><select id="paper" aria-label="Бумага"><option value="grid">Клетка</option><option value="lines">Линейка</option><option value="blank">Белый лист</option></select><button id="drop">Удалить</button><button data-a="zout" aria-label="Уменьшить">−</button><button data-a="zin" aria-label="Увеличить">+</button></footer></section>
+<section class="pane" id="notepane" ><main><div class="sheet"><canvas></canvas></div></main><div id="counter"><input data-a="goto" type="number" inputmode="numeric" min="1" aria-label="Номер страницы"><span data-a="total"></span></div></section>
 </div>
 <div id="status" role="status"></div>
-<div id="gallery" hidden><div class="ghead"><button id="gname" aria-label="Переименовать тетрадь"></button><span class="gbtns"><button id="gdel" hidden aria-label="Удалить выбранные">🗑</button><button id="gsplit" hidden aria-label="Выделить в отдельную тетрадь">＋</button><button id="gsel">Выбрать</button><button id="gclose">Закрыть</button></span></div><div id="thumbs"></div><div id="trash" hidden><span>🗑 Удалить</span><span>🗑 Удалить</span></div><button id="addhere" class="main" hidden>+ Добавить лист</button></div>
+<div id="gallery" hidden><div class="ghead"><button id="gname" aria-label="Переименовать тетрадь"></button><span class="gbtns"><button id="gdel" hidden aria-label="Удалить выбранные">🗑</button><button id="gsplit" hidden aria-label="Выделить в отдельную тетрадь">＋</button><select id="paper" aria-label="Бумага текущего листа"><option value="grid">Клетка</option><option value="lines">Линейка</option><option value="blank">Белый</option></select><button id="gsel">Выбрать</button><button id="gclose">Закрыть</button></span></div><div id="thumbs"></div><div id="trash" hidden><span>🗑 Удалить</span><span>🗑 Удалить</span></div><button id="addhere" class="main" hidden>+ Добавить лист</button></div>
 <dialog id="askdlg"><p id="asktext"></p><div class="row"><button id="askno">Нет</button><button id="askyes" class="main">Да</button></div></dialog>
 <dialog id="renamedlg"><div class="row top"><button id="rcancel">Отмена</button><button id="rok" class="main">Готово</button></div><input id="rin" type="text" aria-label="Название тетради"></dialog>
 <dialog id="textdlg"><textarea id="textin" aria-label="Текст"></textarea><div class="row bottom"><button id="tcancel">Отмена</button><button id="tok" class="main">Готово</button></div></dialog>
@@ -176,7 +180,6 @@ function drawPane(p){
  const f=a=>p.el.querySelector('[data-a='+a+']');
  if(document.activeElement!==f('goto'))f('goto').value=d.page+1;
  f('total').textContent='/ '+d.pages.length;
- f('prev').disabled=!d.page;f('next').disabled=d.page==d.pages.length-1;
 }
 function draw(){
  if(sel&&!pg().items.includes(sel))sel=null;
@@ -186,7 +189,7 @@ function draw(){
  const n=page();$('paper').value=n.paper;$('paper').disabled=!!n.bg;
 }
 function fit(){
- const p=note,q=page(),css=Math.min(Math.max(100,p.main.clientWidth-20)/q.w,1.6)*tab().zoom;
+ const p=note,q=page(),css=Math.min(Math.max(100,p.main.clientWidth-20)/q.w,1.6)*Math.max(1,tab().zoom);
  p.sheet.style.width=q.w*css+'px';p.sheet.style.height=q.h*css+'px';
  p.scale=Math.min(css*(devicePixelRatio||1),Math.sqrt(8e6/(q.w*q.h)));
  p.cv.width=Math.round(q.w*p.scale);p.cv.height=Math.round(q.h*p.scale);
@@ -228,6 +231,17 @@ function setFinger(v){finger=v;$('finger').setAttribute('aria-pressed',v)}
 const touches=new Map();let pinch=null;
 const two=()=>{const [a,b]=[...touches.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
 function abort(){if(!op)return;if(op.before)page(op.pane).items=op.before;op=null;sel=null}
+/* во время щипка растягиваем лист стилями, чётко перерисовываем после отпускания */
+function stretch(){
+ if(!pinch)return;pinch.raf=0;
+ const {p,mid,zoom,fx,fy,w,h}=pinch,z=Math.max(1,Math.min(4,zoom*pinch.ratio));
+ let k=z/zoom;
+ if(zoom<=1.05&&pinch.ratio<1)k=Math.max(.85,1-(1-pinch.ratio)*.4);
+ else tab().zoom=z;
+ p.sheet.style.width=w*k+'px';p.sheet.style.height=h*k+'px';
+ const r=p.sheet.getBoundingClientRect();
+ p.main.scrollLeft+=r.left+fx*r.width-mid.x;p.main.scrollTop+=r.top+fy*r.height-mid.y;
+}
 function down(p,e){
  menus();
  if(e.pointerType=='pen'&&!penSeen){penSeen=true;setFinger(false)}
@@ -235,7 +249,7 @@ function down(p,e){
  if(e.pointerType=='touch'){
   if(op&&op.type=='pen')return;
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY,p});
-  if(touches.size==2){abort();const t=two();pinch={p,start:t,last:t,ratio:1};draw()}
+  if(touches.size==2){abort();draw();const t=two(),r=p.sheet.getBoundingClientRect();pinch={p,start:t,ratio:1,zoom:tab().zoom,fx:(t.x-r.left)/r.width,fy:(t.y-r.top)/r.height,w:r.width,h:r.height,raf:0}}
   if(touches.size>1)return;
  }
  if(op||busy||pinch)return;
@@ -256,7 +270,8 @@ function move(e){
  if(f){f.x=e.clientX;f.y=e.clientY}
  if(pinch){
   if(touches.size<2)return;
-  const t=two(),m=pinch.p.main;m.scrollLeft-=t.x-pinch.last.x;m.scrollTop-=t.y-pinch.last.y;pinch.last=t;pinch.ratio=t.d/pinch.start.d;return;
+  const t=two();pinch.ratio=t.d/pinch.start.d;pinch.mid=t;
+  if(!pinch.raf)pinch.raf=requestAnimationFrame(stretch);return;
  }
  if(!op||e.pointerId!==op.id)return;
  const o=op;
@@ -276,9 +291,10 @@ async function end(e){
  touches.delete(e.pointerId);
  if(pinch){
   if(!touches.size){
-   const {p,ratio}=pinch;pinch=null;
-   if(ratio>1.2){tab().zoom=Math.min(3,tab().zoom*ratio);fit()}
-   else if(ratio<.8){if(tab().zoom>1.05){tab().zoom=1;fit()}else openGallery(p)}
+   const {p,ratio,zoom,raf,mid}=pinch;
+   if(raf){cancelAnimationFrame(raf);if(mid)stretch()}
+   pinch=null;fit();
+   if(zoom<=1.05&&ratio<.8)openGallery(p);
   }
   return;
  }
@@ -342,7 +358,7 @@ function longPress(box,selector,h){
   s={id:e.pointerId,x:e.clientX,y:e.clientY,el,drag:false};
   s.timer=setTimeout(()=>{
    box.dataset.held='1';
-   if(!s.el){h.empty&&h.empty(s.x,s.y);return}
+   if(!s.el){h.empty&&h.empty(s.x,s.y);s=null;return}
    if(h.can&&!h.can())return;
    s.drag=true;try{box.setPointerCapture(s.id)}catch(x){}
    const r=s.el.getBoundingClientRect(),g=s.el.cloneNode(true),src=s.el.querySelector('canvas');
@@ -440,7 +456,7 @@ grid.addEventListener('pointerdown',()=>$('addhere').hidden=true);
 grid.addEventListener('scroll',()=>$('addhere').hidden=true);
 longPress(grid,'.thumb',{
  can:()=>!selecting,
- empty:(x,y)=>{const a=$('addhere');a.hidden=false;a.style.left=Math.max(8,Math.min(innerWidth-180,x-80))+'px';a.style.top=Math.max(60,Math.min(innerHeight-60,y-22))+'px'},
+ empty:(x,y)=>{const a=$('addhere');a.hidden=false;a.style.left=Math.max(8,Math.min(innerWidth-180,x-80))+'px';a.style.top=Math.max(60,Math.min(innerHeight-60,y-70))+'px'},
  start:()=>trash.hidden=false,
  move:(el,x,y)=>{
   trash.classList.toggle('over',inTrash(y));
@@ -637,21 +653,12 @@ $('redo').onclick=()=>{const h=hs();if(op||!h.r.length)return;h.u.push(pg().item
 function go(p,n){if(op||busy)return;const d=tab();d.page=Math.max(0,Math.min(d.pages.length-1,n));sel=null;fit();p.main.scrollTo(0,0);save()}
 {
  const p=note,f=a=>p.el.querySelector('[data-a='+a+']');
- f('prev').onclick=()=>go(p,tab().page-1);
- f('next').onclick=()=>go(p,tab().page+1);
  f('goto').onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();go(p,n?n-1:tab().page)};
- f('zin').onclick=()=>{tab().zoom=Math.min(3,tab().zoom*1.25);fit()};
- f('zout').onclick=()=>{tab().zoom=Math.max(.4,tab().zoom/1.25);fit()};
 }
-$('add').onclick=()=>{if(busy)return;const q=page(),paper=q.bg?'grid':q.paper;tab().pages.splice(tab().page+1,0,blank(paper));go(note,tab().page+1)};
 $('newtab').onclick=()=>{if(busy||op)return;book.tabs.push(newTab(freeName('Тетрадь')));switchTab(book.tabs.length-1)};
 const armed=new Map();
 function twice(k,msg){if(Date.now()-(armed.get(k)||0)>3000){armed.set(k,Date.now());say(msg);return false}armed.delete(k);say('');return true}
-$('drop').onclick=()=>{
- if(busy||!twice('drop','Нажмите «Удалить» ещё раз: вернуть страницу будет нельзя'))return;
- const d=tab();d.pages.splice(d.page,1);if(!d.pages.length)d.pages=[blank()];go(note,d.page);
-};
-$('paper').onchange=e=>{page().paper=e.target.value;save();draw()};
+$('paper').onchange=e=>{page().paper=e.target.value;save();draw();renderGallery()};
 
 (async()=>{
  busy=true;db=await idb;
