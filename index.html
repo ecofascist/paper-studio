@@ -72,6 +72,7 @@ dialog{border:0;border-radius:14px;background:var(--bar);color:var(--ink);width:
 #trash.over{background:#a50f0f;font-size:26px}
 #addhere{position:fixed;width:170px;z-index:15;box-shadow:0 4px 16px #0006}
 #rin{width:100%;font-size:18px;padding:8px;border-radius:9px;border:1px solid #8888;background:#fff;color:#111;-webkit-user-select:text;user-select:text}
+.row.bottom{justify-content:space-between;margin:28px 0 0}
 dialog::backdrop{background:#0007}
 textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,sans-serif;border:1px solid #8888;border-radius:9px;padding:8px;background:#fff;color:#111;overflow:auto;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
@@ -85,7 +86,7 @@ textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,san
 <div id="gallery" hidden><div class="ghead"><button id="gname" aria-label="Переименовать тетрадь"></button><span class="gbtns"><button id="gdel" hidden aria-label="Удалить выбранные">🗑</button><button id="gsplit" hidden aria-label="Выделить в отдельную тетрадь">＋</button><button id="gsel">Выбрать</button><button id="gclose">Закрыть</button></span></div><div id="thumbs"></div><div id="trash" hidden><span>🗑 Удалить</span><span>🗑 Удалить</span></div><button id="addhere" class="main" hidden>+ Добавить лист</button></div>
 <dialog id="askdlg"><p id="asktext"></p><div class="row"><button id="askno">Нет</button><button id="askyes" class="main">Да</button></div></dialog>
 <dialog id="renamedlg"><div class="row top"><button id="rcancel">Отмена</button><button id="rok" class="main">Готово</button></div><input id="rin" type="text" aria-label="Название тетради"></dialog>
-<dialog id="textdlg"><div class="row top"><button id="tcancel">Отмена</button><button id="tok" class="main">Готово</button></div><textarea id="textin" aria-label="Текст"></textarea></dialog>
+<dialog id="textdlg"><textarea id="textin" aria-label="Текст"></textarea><div class="row bottom"><button id="tcancel">Отмена</button><button id="tok" class="main">Готово</button></div></dialog>
 <dialog id="savedlg"><p id="savewhat"></p><div class="row">
 <button data-save="pdf" class="main">PDF</button><button data-save="png">Текущая страница в PNG</button><button data-save="txt">Набранный текст в TXT</button><button data-save="project" class="main">Проект этой вкладки</button><button data-save="all">Проект со всеми вкладками</button><button id="scancel">Отмена</button></div></dialog>
 <dialog id="clipdlg"><p>Удерживайте палец в поле и выберите «Вставить».</p><div id="pastebox" contenteditable="true"></div><div class="row"><button id="ccancel">Закрыть</button></div></dialog>
