@@ -72,7 +72,7 @@ dialog{border:0;border-radius:14px;background:var(--bar);color:var(--ink);width:
 #trash.over{background:#a50f0f;font-size:26px}
 #addhere{position:fixed;width:170px;z-index:15;box-shadow:0 4px 16px #0006}
 #rin{width:100%;font-size:18px;padding:8px;border-radius:9px;border:1px solid #8888;background:#fff;color:#111;-webkit-user-select:text;user-select:text}
-.row.bottom{justify-content:space-between;margin:28px 0 0}
+.row.bottom{justify-content:space-between;margin:56px 0 0}
 dialog::backdrop{background:#0007}
 textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,sans-serif;border:1px solid #8888;border-radius:9px;padding:8px;background:#fff;color:#111;overflow:auto;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
@@ -321,6 +321,15 @@ $('rok').onclick=()=>{
  t.name='';t.name=freeName(n);$('gname').textContent=t.name+' ✎';renderTabs();save();
 };
 $('gname').onclick=()=>{$('rin').value=tab().name;$('renamedlg').showModal();$('rin').focus()};
+
+/* в окнах ввода стилус только нажимает: рукописный ввод отключён, чтобы не появлялись точки */
+for(const id of ['textdlg','renamedlg']){
+ const d=$(id),pen=e=>[...e.changedTouches].some(t=>t.touchType=='stylus');
+ for(const n of ['touchstart','touchmove','touchend'])d.addEventListener(n,e=>{
+  if(!pen(e))return;e.preventDefault();
+  const f=n=='touchend'&&e.target.closest('textarea,input');if(f)f.focus();
+ },{passive:false});
+}
 
 /* долгое нажатие и перетаскивание */
 function longPress(box,selector,h){
@@ -602,7 +611,9 @@ async function output(kind){
   }else if(kind=='png'){data=await new Promise(async res=>(await render(pg(),2)).toBlob(res,'image/png'));filename=base+' стр '+(tab().page+1)+'.png'}
   else if(kind=='txt'){const t=tab().pages.map(p=>p.items.filter(i=>i.k=='t').map(i=>i.text).join('\n')).filter(Boolean).join('\n\n');if(!t)return say('Набранного текста пока нет');data=t;filename=base+' '+stamp+'.txt'}
   else{data=new Blob([JSON.stringify({app:'PaperStudio',tabs:kind=='all'?book.tabs:[tab()]},(k,v)=>k=='bid'||k=='scroll'?undefined:v)]);filename=(kind=='all'?'Paper Studio':base)+' '+stamp+'.json'}
-  if(downloads){await downloads.save({filename,data});say('Файл передан на сохранение')}
+  const app=!window.claude&&window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.save;
+  if(app){const r=new FileReader();r.onload=()=>{app.postMessage({name:filename,data:r.result.split(',')[1]});say('')};r.readAsDataURL(new Blob([data]))}
+  else if(downloads){await downloads.save({filename,data});say('Файл передан на сохранение')}
   else offer(filename,data);
  }catch(x){say(x.code=='declined'?'Сохранение отменено':'Не удалось сохранить: '+x.message)}
 }
