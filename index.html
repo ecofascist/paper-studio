@@ -124,7 +124,7 @@ textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,san
 <dialog id="askdlg"><p id="asktext"></p><div class="row corners"><button id="askno">Нет</button><button id="askyes" class="main">Да</button></div></dialog>
 <dialog id="renamedlg"><div class="row top"><button id="rcancel">Отмена</button><button id="rok" class="main">Готово</button></div><input id="rin" type="text" aria-label="Название тетради"></dialog>
 <dialog id="textdlg"><canvas id="mprev" hidden></canvas><div id="mkeys" hidden></div><textarea id="textin" aria-label="Текст"></textarea><div class="row bottom"><button id="tcancel">Отмена</button><button id="mbtn" class="o" aria-label="Режим формул" title="Режим формул" aria-pressed="false">∫</button><button id="tok" class="main">Готово</button></div></dialog>
-<dialog id="savedlg"><p id="savewhat"></p><p style="opacity:.6;font-size:13px">Paper Studio, версия 15</p><div class="row">
+<dialog id="savedlg"><p id="savewhat"></p><p style="opacity:.6;font-size:13px">Paper Studio, версия 16</p><div class="row">
 <button data-save="pdf" class="main">PDF</button><button data-save="png">Текущая страница в PNG</button><button data-save="txt">Набранный текст в TXT</button><button data-save="project" class="main">Проект этой вкладки</button><button data-save="all">Проект со всеми вкладками</button><button id="scancel">Отмена</button></div></dialog>
 <dialog id="clipdlg"><p>Удерживайте палец в поле и выберите «Вставить».</p><div id="pastebox" contenteditable="true"></div><div class="row"><button id="ccancel">Закрыть</button></div></dialog>
 <script>
@@ -864,7 +864,7 @@ $('pastebox').addEventListener('paste',async e=>{
 
 /* открытие файлов */
 const libs={};
-const lib=url=>libs[url]||(libs[url]=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/'+url;s.onload=res;s.onerror=()=>{delete libs[url];rej(new Error('нет связи, библиотека не загрузилась'))};document.head.appendChild(s)}));
+const lib=url=>libs[url]||(libs[url]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=url.startsWith('lib/')?url:'https://cdnjs.cloudflare.com/ajax/libs/'+url;s.onload=res;s.onerror=()=>{delete libs[url];rej(new Error('нет связи, библиотека не загрузилась'))};document.head.appendChild(s)}));
 async function picture(f){
  const u=URL.createObjectURL(f),i=new Image();
  try{await new Promise((res,rej)=>{i.onload=res;i.onerror=()=>rej(new Error('картинка не читается'));i.src=u});
@@ -886,6 +886,71 @@ async function openPdf(f){
  }
  return out;
 }
+/* Word: верстаем документ в скрытом фрейме и снимаем постранично, чтобы оформление сохранилось */
+function tex(n){
+ if(n.nodeType==3)return n.textContent.replace(/[{}\\^_&]/g,'').replace(/∫/g,'\\int ').replace(/∑/g,'\\sum ').replace(/∏/g,'\\prod ');
+ const k=[...n.children],a=i=>k[i]?'{'+tex(k[i])+'}':'{}',all=()=>[...n.childNodes].map(tex).join('');
+ switch(n.localName){
+  case'mfrac':return'\\frac'+a(0)+a(1);
+  case'msqrt':return'\\sqrt{'+all()+'}';
+  case'mroot':return k[1]&&k[1].textContent.trim()?'\\sqrt['+tex(k[1])+']'+a(0):'\\sqrt'+a(0);
+  case'msup':case'mover':return tex(k[0])+'^'+a(1);
+  case'msub':case'munder':return tex(k[0])+'_'+a(1);
+  case'msubsup':case'munderover':return tex(k[0])+'_'+a(1)+'^'+a(2);
+  case'mtable':return'\\begin{matrix}'+k.map(r=>[...r.children].map(tex).join('&')).join('\\\\')+'\\end{matrix}';
+  default:return all();
+ }
+}
+async function openDocx(f){
+ await lib('lib/jszip.min.js');await lib('lib/docx-preview.min.js');await lib('lib/html2canvas.min.js');
+ const frame=document.createElement('iframe');frame.style.cssText='position:fixed;left:-20000px;top:0;width:1600px;height:1200px;border:0';
+ document.body.appendChild(frame);
+ try{
+  const fd=frame.contentDocument;fd.open();fd.write('<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#fff;color:#000">');fd.close();
+  await docx.renderAsync(await f.arrayBuffer(),fd.body,fd.head,{inWrapper:false,useBase64URL:true,experimental:true,ignoreLastRenderedPageBreak:false});
+  for(const m of [...fd.querySelectorAll('math')]){
+   const s=parseFloat(frame.contentWindow.getComputedStyle(m).fontSize)||16,text=tex(m),F=formula(c,text,s),cv=fd.createElement('canvas'),w=F.w+4,ht=F.h+4;
+   cv.width=Math.ceil(w*2);cv.height=Math.ceil(ht*2);cv.style.cssText='vertical-align:middle;width:'+w+'px;height:'+ht+'px';
+   const x=cv.getContext('2d');x.scale(2,2);x.fillStyle='#000';F.draw(x,2,2);m.replaceWith(cv);
+  }
+  /* значки списков из шрифтов Symbol и Wingdings заменяем обычными; текст в таблицах чуть поднимаем */
+  for(const s of fd.querySelectorAll('style'))s.textContent=s.textContent.replace(/\uf0b7/g,'•').replace(/\uf0a7/g,'▪').replace(/\uf0d8/g,'➢').replace(/\uf0fc/g,'✓').replace(/font-family:\s*(Symbol|Wingdings);?/g,'');
+  fd.head.insertAdjacentHTML('beforeend','<style>td p{padding-bottom:.3em!important}</style>');
+  await Promise.all([...fd.images].map(i=>i.decode().catch(()=>{})));
+  await new Promise(r=>setTimeout(r,200));
+  const out=[],sections=[...fd.querySelectorAll('section')];
+  for(const [n,sec] of sections.entries()){
+   say(f.name+': раздел '+(n+1)+' из '+sections.length);
+   const cs=frame.contentWindow.getComputedStyle(sec),r=sec.getBoundingClientRect(),W=r.width,H=parseFloat(cs.minHeight)||W*1.414,top=parseFloat(cs.paddingTop)||0,bottom=parseFloat(cs.paddingBottom)||0,room=H-top-bottom;
+   /* строки, строки таблиц и картинки не разрезаем */
+   const solid=[];let end=top;
+   const keep=b=>{if(!b.height)return;solid.push([b.top-r.top,b.bottom-r.top]);end=Math.max(end,b.bottom-r.top)};
+   for(const el of sec.children){
+    if(el.localName=='header'||el.localName=='footer')continue;
+    el.querySelectorAll('tr,img,canvas,svg').forEach(e=>keep(e.getBoundingClientRect()));
+    const walk=fd.createTreeWalker(el,4),range=fd.createRange();
+    while(walk.nextNode()){if(!walk.currentNode.textContent.trim())continue;range.selectNodeContents(walk.currentNode);[...range.getClientRects()].forEach(keep)}
+   }
+   const k=Math.min(1400/W,2000/H),shot=(y,ht)=>html2canvas(sec,{scale:k,y,height:ht,logging:false,backgroundColor:'#ffffff'});
+   const head=top>1?await shot(0,top):null,foot=bottom>1?await shot(r.height-bottom,bottom):null;
+   let y=top,first=true;
+   while(first||y<end-1){
+    let cut=y+room,moved=true;
+    while(moved){moved=false;for(const [a,b] of solid)if(a<cut-.5&&b>cut+.5&&a>y+room*.3){cut=a;moved=true}}
+    const o=document.createElement('canvas');o.width=Math.round(W*k);o.height=Math.round(H*k);
+    const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);
+    if(head)x.drawImage(head,0,0);
+    if(foot)x.drawImage(foot,0,o.height-foot.height);
+    const part=Math.min(cut,Math.max(end,y+1)+8)-y;
+    x.drawImage(await shot(y,part),0,Math.round(top*k));
+    const p=blank('blank',768,Math.round(768*H/W));p.bg=o.toDataURL('image/jpeg',.85);out.push(p);
+    o.width=o.height=0;y=cut;first=false;
+    if(out.length>200)throw new Error('слишком длинный документ, сохраните его в PDF');
+   }
+  }
+  return out;
+ }finally{frame.remove()}
+}
 function textPages(text){
  const all=lines(c,{s:18,w:688,text:text.replace(/\r/g,'').trimEnd()}),out=[];
  for(let n=0;n<all.length;n+=40){const p=blank('blank');p.items.push({k:'t',x:40,y:40,w:700,s:18,c:'#1c2333',text:all.slice(n,n+40).join('\n')});out.push(p)}
@@ -901,7 +966,7 @@ async function openOne(f){
   if(mine&&Array.isArray(d.pages))return{tabs:[{name:f.name.replace(/\.json$/i,''),pages:d.pages}].concat(d.ref?[{name:'Учебник',pages:d.ref.pages}]:[])};
   return textPages(JSON.stringify(d,null,2));
  }
- if(name.endsWith('.docx')){await lib('mammoth/1.6.0/mammoth.browser.min.js');return textPages((await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value)}
+ if(name.endsWith('.docx'))return openDocx(f);
  if(f.type.startsWith('image/')){const r=await picture(f),p=blank('blank',768,Math.round(768*r.h/r.w));p.bg=r.src;return[p]}
  const t=await f.text();
  if(t.includes('\u0000'))throw new Error('этот формат не поддерживается, сохраните его в PDF');
