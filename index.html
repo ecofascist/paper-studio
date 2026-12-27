@@ -123,9 +123,10 @@ textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,san
 <div id="status" role="status"></div>
 <div id="gallery" hidden><div class="ghead"><button id="gname" aria-label="Переименовать тетрадь"></button><span class="gbtns"><button id="gdel" hidden aria-label="Удалить выбранные">🗑</button><button id="gsplit" hidden aria-label="Выделить в отдельную тетрадь">＋</button><select id="paper" aria-label="Бумага текущего листа"><option value="grid">Клетка</option><option value="lines">Линейка</option><option value="blank">Белый</option></select><button id="gsel">Выбрать</button><button id="gclose">Закрыть</button></span></div><div id="thumbs"></div><div id="trash" hidden><span>🗑 Удалить</span><span>🗑 Удалить</span></div><button id="addhere" class="main" hidden>+ Добавить лист</button></div>
 <dialog id="askdlg"><p id="asktext"></p><div class="row corners"><button id="askno">Нет</button><button id="askyes" class="main">Да</button></div></dialog>
+<dialog id="closedlg"><p id="closetext"></p><div class="row"><button id="xcancel">Отмена</button><button id="xdrop">Не сохранять</button><button id="xsave" class="main">Сохранить</button></div></dialog>
 <dialog id="renamedlg"><div class="row top"><button id="rcancel">Отмена</button><button id="rok" class="main">Готово</button></div><input id="rin" type="text" aria-label="Название тетради"></dialog>
 <dialog id="textdlg"><canvas id="mprev" hidden></canvas><div id="mkeys" hidden></div><textarea id="textin" aria-label="Текст"></textarea><div class="row bottom"><button id="tcancel">Отмена</button><button id="mbtn" class="o" aria-label="Режим формул" title="Режим формул" aria-pressed="false">∫</button><button id="tok" class="main">Готово</button></div></dialog>
-<dialog id="savedlg"><p id="savewhat"></p><p style="opacity:.6;font-size:13px">Paper Studio, версия 19</p><div class="row">
+<dialog id="savedlg"><p id="savewhat"></p><p style="opacity:.6;font-size:13px">Paper Studio, версия 20</p><div class="row">
 <button data-save="pdf" class="main">PDF</button><button data-save="png">Текущая страница в PNG</button><button data-save="txt">Набранный текст в TXT</button><button data-save="project" class="main">Проект этой вкладки</button><button data-save="all">Проект со всеми вкладками</button><button id="scancel">Отмена</button></div></dialog>
 <dialog id="clipdlg"><p>Удерживайте палец в поле и выберите «Вставить».</p><div id="pastebox" contenteditable="true"></div><div class="row"><button id="ccancel">Закрыть</button></div></dialog>
 <script>
@@ -150,6 +151,12 @@ let db=null,timer=0;
 const idb=new Promise(res=>{try{const q=indexedDB.open('simplenotes',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}});
 function save(){clearTimeout(timer);timer=setTimeout(flush,600)}
 const stored=new Set();
+/* оригиналы открытых PDF: по ним при сохранении остаётся настоящий текст */
+const sources=new Map(),storedPdf=new Set();
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
+const usedPdf=tabs=>new Set(tabs.flatMap(t=>t.pages.map(p=>p.pdf&&p.pdf.id)).filter(id=>sources.has(id)));
+/* отпечаток содержимого тетради: изменилась ли она после открытия или сохранения */
+function sig(t){const s=JSON.stringify(t.pages.map(p=>[p.pdf,p.w,p.h,p.paper,p.bg&&p.bg.length,p.items]));let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return s.length+':'+h}
 function flush(){
  const fail=()=>say('Автосохранение не работает. Сохраняйте проект в файл.');
  if(!db)return fail();
@@ -157,8 +164,10 @@ function flush(){
   const t=db.transaction('s','readwrite'),s=t.objectStore('s'),fresh=[],used=new Set();
   const strip=p=>{if(!p.bg)return p;if(!p.bid)p.bid=Date.now().toString(36)+Math.random().toString(36).slice(2);used.add(p.bid);if(!stored.has(p.bid)){s.put(p.bg,'img:'+p.bid);fresh.push(p.bid)}return{...p,bg:null}};
   s.put({tabs:book.tabs.map(t=>({...t,pages:t.pages.map(strip)})),cur:book.cur},'book');
+  const pdfs=usedPdf(book.tabs),newPdfs=[...pdfs].filter(i=>!storedPdf.has(i)),oldPdfs=[...storedPdf].filter(i=>!pdfs.has(i));
+  newPdfs.forEach(i=>s.put(sources.get(i),'pdf:'+i));oldPdfs.forEach(i=>s.delete('pdf:'+i));
   const gone=[...stored].filter(i=>!used.has(i));gone.forEach(i=>s.delete('img:'+i));
-  t.oncomplete=()=>{fresh.forEach(i=>stored.add(i));gone.forEach(i=>stored.delete(i))};
+  t.oncomplete=()=>{newPdfs.forEach(i=>storedPdf.add(i));oldPdfs.forEach(i=>{storedPdf.delete(i);sources.delete(i)});fresh.forEach(i=>stored.add(i));gone.forEach(i=>stored.delete(i))};
   t.onerror=t.onabort=fail;
  }catch(e){fail()}
 }
@@ -264,12 +273,16 @@ function switchTab(i){
  tab().scroll=[note.main.scrollLeft,note.main.scrollTop];
  book.cur=i;sel=null;renderTabs();fit();note.main.scrollTo(...(tab().scroll||[0,0]));save();
 }
-function closeTab(t){
- if(busy||op||!twice(t,'Нажмите × ещё раз: «'+t.name+'» закроется, несохранённые изменения пропадут'))return;
- const i=book.tabs.indexOf(t);book.tabs.splice(i,1);
+function dropTab(t){
+ const i=book.tabs.indexOf(t);if(i<0)return;book.tabs.splice(i,1);
  if(!book.tabs.length)book.tabs=[newTab('Тетрадь')];
  if(i<book.cur||book.cur>=book.tabs.length)book.cur=Math.max(0,book.cur-1);
  sel=null;renderTabs();fit();save();
+}
+function closeTab(t){
+ if(busy||op)return;
+ if(t.file)return sig(t)==t.clean?dropTab(t):askClose(t);
+ if(twice(t,'Нажмите × ещё раз: «'+t.name+'» закроется, несохранённые изменения пропадут'))dropTab(t);
 }
 const freeName=base=>{let n=base,k=2;while(book.tabs.some(t=>t.name==n))n=base+' '+k++;return n};
 
@@ -882,13 +895,14 @@ async function picture(f){
 }
 async function openPdf(f){
  const v='pdf.js/3.11.174/';await lib(v+'pdf.min.js');await lib(v+'pdf.worker.min.js');
- const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,out=[];
+ const bytes=new Uint8Array(await f.arrayBuffer()),id=newId(),doc=await pdfjsLib.getDocument({data:bytes.slice()}).promise,out=[];
+ sources.set(id,bytes);
  for(let n=1;n<=doc.numPages;n++){
   say(f.name+': страница '+n+' из '+doc.numPages);
   const page=await doc.getPage(n),base=page.getViewport({scale:1}),big=doc.numPages>40,vp=page.getViewport({scale:Math.min((big?1100:1400)/base.width,2000/base.height)});
   const o=document.createElement('canvas');o.width=Math.round(vp.width);o.height=Math.round(vp.height);
   await page.render({canvasContext:o.getContext('2d'),viewport:vp}).promise;
-  const p=blank('blank',768,Math.round(768*base.height/base.width));p.bg=o.toDataURL('image/jpeg',big?.8:.85);out.push(p);
+  const p=blank('blank',768,Math.round(768*base.height/base.width));p.bg=o.toDataURL('image/jpeg',big?.8:.85);p.pdf={id,n:n-1};out.push(p);
   o.width=o.height=0;
  }
  return out;
@@ -969,6 +983,7 @@ async function openOne(f){
  if(name.endsWith('.json')){
   const d=JSON.parse(await f.text());
   const mine=d.app=='PaperStudio'||d.app=='SimpleNotes';
+  if(mine&&d.sources)for(const [id,b] of Object.entries(d.sources))sources.set(id,new Uint8Array(await(await fetch('data:application/octet-stream;base64,'+b)).arrayBuffer()));
   if(mine&&Array.isArray(d.tabs))return{tabs:d.tabs};
   if(mine&&Array.isArray(d.pages))return{tabs:[{name:f.name.replace(/\.json$/i,''),pages:d.pages}].concat(d.ref?[{name:'Учебник',pages:d.ref.pages}]:[])};
   return textPages(JSON.stringify(d,null,2));
@@ -1007,7 +1022,7 @@ $('file').onchange=async e=>{
    const t0=book.tabs[0],untouched=book.tabs.length==1&&t0.pages.length==1&&!t0.pages[0].items.length&&!t0.pages[0].bg;
    if(untouched)book.tabs=[];
    const first=book.tabs.length;
-   for(const t of add)book.tabs.push(newTab(freeName(t.name),t.pages,t.page||0));
+   for(const t of add){const n=newTab(freeName(t.name),t.pages,t.page||0);n.file={name:f.name,multi:add.length>1};n.clean=sig(n);book.tabs.push(n)}
    book.cur=first;sel=null;renderTabs();fit();note.main.scrollTo(0,0);save();
   }catch(x){errors.push(f.name+': '+x.message)}
  }
@@ -1015,44 +1030,109 @@ $('file').onchange=async e=>{
 };
 
 /* сохранение в файлы */
-/* офлайн-версия: меню «Поделиться» открывается только прямо по нажатию */
-function offer(filename,data){
+/* PDF: страницы из PDF берём из оригинала, пометки кладём поверх прозрачным слоем */
+async function buildPdf(t){
+ await lib('lib/pdf-lib.min.js');
+ const{PDFDocument,degrees}=PDFLib,docs=new Map();let flat=0;
+ for(const{pdf}of t.pages)if(pdf&&!docs.has(pdf.id)){
+  let d=null;try{if(sources.has(pdf.id))d=await PDFDocument.load(sources.get(pdf.id))}catch(e){}
+  docs.set(pdf.id,d);
+ }
+ const src=p=>p.pdf&&docs.get(p.pdf.id),first=t.pages[0].pdf,base=src(t.pages[0]);
+ /* страницы те же и в том же порядке: дописываем сам оригинал, с оглавлением и ссылками */
+ const same=!!base&&base.getPageCount()==t.pages.length&&t.pages.every((p,i)=>p.pdf&&p.pdf.id==first.id&&p.pdf.n==i);
+ const out=same?base:await PDFDocument.create(),copies=new Map();
+ if(!same)for(const[id,d]of docs)if(d){
+  const list=t.pages.filter(p=>p.pdf&&p.pdf.id==id);
+  (await out.copyPages(d,list.map(p=>p.pdf.n))).forEach((c,i)=>copies.set(list[i],c));
+ }
+ const ref=t.pages.find(src),refW=ref&&(q=>q.getRotation().angle%180?q.getCropBox().height:q.getCropBox().width)(src(ref).getPage(ref.pdf.n));
+ for(const[i,p]of t.pages.entries()){
+  if(src(p)){
+   const q=same?out.getPage(i):out.addPage(copies.get(p));
+   if(!p.items.length)continue;
+   const layer=await render({...p,bg:null},2.5,true),image=await out.embedPng(layer.toDataURL('image/png'));
+   const b=q.getCropBox(),a=(q.getRotation().angle%360+360)%360,side=a%180!=0;
+   q.drawImage(image,{x:b.x+(a==90||a==180?b.width:0),y:b.y+(a==180||a==270?b.height:0),width:side?b.height:b.width,height:side?b.width:b.height,rotate:degrees(a)});
+  }else{
+   if(p.pdf)flat++;
+   let jpg;
+   if(p.bg&&!p.items.length&&p.bg.startsWith('data:image/jpeg'))jpg=p.bg;
+   else{const im=p.bg&&await ready(p.bg);jpg=(await render(p,im?Math.max(1.4,im.naturalWidth/p.w):2)).toDataURL('image/jpeg',p.bg?.85:.9)}
+   const W=refW||p.w,H=W*p.h/p.w;
+   out.addPage([W,H]).drawImage(await out.embedJpg(jpg),{x:0,y:0,width:W,height:H});
+  }
+ }
+ return{data:new Blob([await out.save()],{type:'application/pdf'}),flat};
+}
+const dataUrl=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(b)});
+async function projectFile(tabs){
+ const pdfs={};for(const id of usedPdf(tabs))pdfs[id]=(await dataUrl(new Blob([sources.get(id)]))).split(',')[1];
+ return new Blob([JSON.stringify({app:'PaperStudio',tabs,sources:pdfs},(k,v)=>k=='bid'||k=='scroll'||k=='file'||k=='clean'?undefined:v)]);
+}
+const nativeSave=()=>!window.claude&&window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.save;
+/* отдаёт готовый файл системе; офлайн-версию надо вызывать прямо по нажатию */
+async function send(filename,data){
+ const app=nativeSave();
+ if(app)return app.postMessage({name:filename,data:(await dataUrl(new Blob([data]))).split(',')[1]});
+ if(downloads)return downloads.save({filename,data});
  const file=new File([data],filename,{type:filename.endsWith('.pdf')?'application/pdf':filename.endsWith('.png')?'image/png':'text/plain'});
+ if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file]});
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+function offer(filename,data,done){
  say('Файл готов. ');const b=document.createElement('button');b.className='main';b.textContent='Сохранить файл';$('status').appendChild(b);
  b.onclick=async()=>{
-  try{
-   if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file]});
-   else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
-   say('')
-  }catch(x){if(x.name!='AbortError')say('Не удалось сохранить: '+x.message)}
+  try{await send(filename,data);done();say('')}
+  catch(x){if(x.name!='AbortError')say('Не удалось сохранить: '+x.message)}
  };
 }
+const safeName=n=>n.replace(/[^\p{L}\p{N} ._()-]/gu,' ').slice(0,80).trim()||'Paper Studio';
 async function output(kind){
  if(!downloads&&window.claude)return say('Здесь нельзя сохранить файл. Откройте приложение в claude.ai под своей учётной записью.');
- const stamp=new Date().toLocaleDateString('sv'),base=tab().name.replace(/[^\p{L}\p{N} ._-]/gu,' ').slice(0,60).trim()||'Paper Studio';let data,filename;
+ const t=tab(),stamp=new Date().toLocaleDateString('sv'),base=safeName(t.name);let data,filename,mark;
+ const done=()=>{if(mark){t.clean=mark;save()}};
  try{
   say('Готовлю файл…');
-  if(kind=='pdf'){
-   await lib('jspdf/2.5.1/jspdf.umd.min.js');let doc;
-   for(const p of tab().pages){
-    const format=[p.w,p.h],o=p.w>p.h?'l':'p';
-    if(doc)doc.addPage(format,o);else doc=new jspdf.jsPDF({unit:'pt',format,orientation:o,compress:true});
-    /* страницу из файла без пометок кладём как есть, без пересжатия; с пометками рисуем в исходном разрешении */
-    let jpg;
-    if(p.bg&&!p.items.length&&p.bg.startsWith('data:image/jpeg'))jpg=p.bg;
-    else{const i=p.bg&&await ready(p.bg);jpg=(await render(p,i?Math.max(1.4,i.naturalWidth/p.w):2)).toDataURL('image/jpeg',p.bg?.85:.9)}
-    doc.addImage(jpg,'JPEG',0,0,p.w,p.h);
-   }
-   data=doc.output('blob');filename=base+' '+stamp+'.pdf';
-  }else if(kind=='png'){data=await new Promise(async res=>(await render(pg(),2)).toBlob(res,'image/png'));filename=base+' стр '+(tab().page+1)+'.png'}
-  else if(kind=='txt'){const t=tab().pages.map(p=>p.items.filter(i=>i.k=='t').map(i=>i.text).join('\n')).filter(Boolean).join('\n\n');if(!t)return say('Набранного текста пока нет');data=t;filename=base+' '+stamp+'.txt'}
-  else{data=new Blob([JSON.stringify({app:'PaperStudio',tabs:kind=='all'?book.tabs:[tab()]},(k,v)=>k=='bid'||k=='scroll'?undefined:v)]);filename=(kind=='all'?'Paper Studio':base)+' '+stamp+'.json'}
-  const app=!window.claude&&window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.save;
-  if(app){const r=new FileReader();r.onload=()=>{app.postMessage({name:filename,data:r.result.split(',')[1]});say('')};r.readAsDataURL(new Blob([data]))}
-  else if(downloads){await downloads.save({filename,data});say('Файл передан на сохранение')}
-  else offer(filename,data);
+  if(kind=='pdf'){mark=sig(t);data=(await buildPdf(t)).data;filename=base+' '+stamp+'.pdf'}
+  else if(kind=='png'){data=await new Promise(async res=>(await render(pg(),2)).toBlob(res,'image/png'));filename=base+' стр '+(t.page+1)+'.png'}
+  else if(kind=='txt'){const x=t.pages.map(p=>p.items.filter(i=>i.k=='t').map(i=>i.text).join('\n')).filter(Boolean).join('\n\n');if(!x)return say('Набранного текста пока нет');data=x;filename=base+' '+stamp+'.txt'}
+  else{if(kind!='all')mark=sig(t);data=await projectFile(kind=='all'?book.tabs:[t]);filename=(kind=='all'?'Paper Studio':base)+' '+stamp+'.json'}
+  if(nativeSave()){await send(filename,data);done();say('')}
+  else if(downloads){await send(filename,data);done();say('Файл передан на сохранение')}
+  else offer(filename,data,done);
  }catch(x){say(x.code=='declined'?'Сохранение отменено':'Не удалось сохранить: '+x.message)}
 }
+/* закрытие изменённой тетради, открытой из файла */
+let closing=null;
+function askClose(t){
+ closing={t};const json=/\.json$/i.test(t.file.name),pdf=/\.pdf$/i.test(t.file.name);
+ $('closetext').textContent='Сохранить изменения в «'+t.name+'»?'+(json||pdf?'':' Они сохранятся в новый PDF-файл.');
+ $('xsave').textContent='Сохранить';$('xsave').disabled=false;$('closedlg').showModal();
+}
+const endClose=()=>{closing=null;$('closedlg').close()};
+$('xcancel').onclick=endClose;
+$('closedlg').oncancel=()=>{closing=null};
+$('xdrop').onclick=()=>{const t=closing.t;endClose();dropTab(t)};
+$('xsave').onclick=async()=>{
+ const c=closing,t=c.t;
+ try{
+  if(!c.data){
+   $('xsave').disabled=true;$('closetext').textContent='Готовлю файл…';
+   const n=t.file.name,stem=safeName(n.replace(/\.[^.]+$/,''));
+   if(/\.json$/i.test(n)){c.data=await projectFile([t]);c.name=t.file.multi?stem+' '+new Date().toLocaleDateString('sv')+'.json':n}
+   else{const r=await buildPdf(t);c.data=r.data;c.flat=r.flat;c.name=/\.pdf$/i.test(n)?(r.flat?stem+' (копия).pdf':n):stem+'.pdf'}
+   if(closing!==c)return;
+   $('xsave').disabled=false;$('xsave').textContent='Сохранить файл';
+   $('closetext').textContent=c.flat?'Этот PDF защищён, поэтому в копии текст станет картинкой. Оригинал не заменяйте.':'Файл «'+c.name+'» готов. Чтобы заменить исходный, выберите «Сохранить в Файлы», его папку и «Заменить».';
+   return;
+  }
+  await send(c.name,c.data);endClose();dropTab(t);
+ }catch(x){
+  if(x.name=='AbortError')return;
+  $('xsave').disabled=false;$('closetext').textContent='Не удалось сохранить: '+x.message;
+ }
+};
 $('save').onclick=()=>{$('savewhat').textContent='Сохранить «'+tab().name+'»';$('savedlg').showModal()};
 $('scancel').onclick=()=>$('savedlg').close();
 document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{$('savedlg').close();output(b.dataset.save)});
@@ -1099,6 +1179,7 @@ $('paper').onchange=e=>{page().paper=e.target.value;save();draw();renderGallery(
  if(saved){
   const tabs=saved.tabs||[newTab('Тетрадь',saved.pages,saved.page)].concat(saved.ref?[newTab('Учебник',saved.ref.pages,saved.ref.page)]:[]);
   for(const t of tabs)for(const p of t.pages)if(p.bid){p.bg=await read('img:'+p.bid)||null;if(p.bg)stored.add(p.bid)}
+  for(const t of tabs)for(const p of t.pages)if(p.pdf&&!sources.has(p.pdf.id)){const b=await read('pdf:'+p.pdf.id);if(b){sources.set(p.pdf.id,b);storedPdf.add(p.pdf.id)}}
   book={tabs,cur:saved.cur||0};
  }
  busy=false;renderTabs();fit();
