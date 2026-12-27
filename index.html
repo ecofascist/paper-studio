@@ -128,7 +128,7 @@ textarea,#pastebox{width:100%;height:180px;font:17px -apple-system,system-ui,san
 <dialog id="closedlg"><p id="closetext"></p><div class="row"><button id="xcancel">Отмена</button><button id="xdrop">Не сохранять</button><button id="xsave" class="main">Сохранить</button></div></dialog>
 <dialog id="renamedlg"><div class="row top"><button id="rcancel">Отмена</button><button id="rok" class="main">Готово</button></div><input id="rin" type="text" aria-label="Название тетради"></dialog>
 <dialog id="textdlg"><canvas id="mprev" hidden></canvas><div id="mkeys" hidden></div><textarea id="textin" aria-label="Текст"></textarea><div class="row bottom"><button id="tcancel">Отмена</button><button id="mbtn" class="o" aria-label="Режим формул" title="Режим формул" aria-pressed="false">∫</button><button id="tok" class="main">Готово</button></div></dialog>
-<dialog id="savedlg"><p id="savewhat"></p><p style="opacity:.6;font-size:13px">Paper Studio, версия 21</p><div class="row">
+<dialog id="savedlg"><p id="savewhat"></p><p style="opacity:.6;font-size:13px">Paper Studio, версия 22</p><div class="row">
 <button data-save="pdf" class="main">PDF</button><button data-save="png">Текущая страница в PNG</button><button data-save="txt">Набранный текст в TXT</button><button data-save="project" class="main">Проект этой вкладки</button><button data-save="all">Проект со всеми вкладками</button><button id="scancel">Отмена</button></div></dialog>
 <dialog id="clipdlg"><p>Удерживайте палец в поле и выберите «Вставить».</p><div id="pastebox" contenteditable="true"></div><div class="row"><button id="ccancel">Закрыть</button></div></dialog>
 <script>
@@ -151,7 +151,8 @@ function commit(old){const h=hs();h.u.push(old);if(h.u.length>50)h.u.shift();h.r
 /* автосохранение */
 let db=null,timer=0;
 const idb=new Promise(res=>{try{const q=indexedDB.open('simplenotes',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}});
-function save(){clearTimeout(timer);timer=setTimeout(flush,600)}
+/* пока перо на листе, не сохраняем: это задерживало бы письмо */
+function save(){clearTimeout(timer);timer=setTimeout(()=>op?save():flush(),600)}
 const stored=new Set();
 /* оригиналы открытых PDF: по ним при сохранении остаётся настоящий текст */
 const sources=new Map(),storedPdf=new Set();
@@ -248,7 +249,23 @@ function drawPane(p){
 }
 function draw(){
  if(sel&&!pg().items.includes(sel))sel=null;
- panes.forEach(drawPane);
+ panes.forEach(drawPane);buttons();
+}
+/* пока пишут, дорисовываем только новое: перерисовка всего листа тормозит, когда на нём много написано */
+function ink(o){
+ const cv=o.pane.cv,x=cv.getContext('2d'),s=o.stroke,a=alphaOf(s);
+ x.setTransform(o.pane.scale,0,0,o.pane.scale,0,0);
+ if(a>=1){
+  if(o.drawn<s.p.length)stroke(x,{...s,p:s.p.slice(Math.max(0,o.drawn-1))});
+  o.drawn=s.p.length;return;
+ }
+ /* полупрозрачный штрих: снимок листа и поверх него весь текущий штрих одним слоем */
+ if(!o.base){o.base=document.createElement('canvas');o.base.width=cv.width;o.base.height=cv.height;o.base.getContext('2d').drawImage(cv,0,0)}
+ if(o.base.width!=cv.width||o.base.height!=cv.height)return drawPane(o.pane);
+ const L=layerCanvas(x);stroke(L.ctx,s);
+ x.setTransform(1,0,0,1,0,0);x.drawImage(o.base,0,0);x.globalAlpha=a;x.drawImage(L.cv,0,0);x.globalAlpha=1;
+}
+function buttons(){
  $('del').hidden=!sel;$('paste').disabled=!clip;
  $('undo').disabled=!hs().u.length;$('redo').disabled=!hs().r.length;
  const n=page();$('paper').value=n.paper;$('paper').disabled=!!n.bg;
@@ -397,7 +414,8 @@ function down(p,e){
  }
  o.cx=e.clientX;o.cy=e.clientY;held=false;
  if(e.target===p.cv&&tool!='copy'&&tool!='lasso'&&(e.pointerType!='pen'||tool=='select'))o.hold=setTimeout(()=>holdAt(o),550);
- op=o;draw();
+ op=o;
+ if(o.stroke&&!sel){o.drawn=0;ink(o);buttons()}else draw();
 }
 function move(e){
  const f=touches.get(e.pointerId);
@@ -418,6 +436,7 @@ function move(e){
   return;
  }
  const q=at(e);
+ const had=o.erase&&pg().items.length;
  if(o.stroke||o.erase){let l=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!l.length)l=[e];for(const x of l)o.stroke?o.stroke.p.push(pt(x)):erase(at(x))}
  else if(o.lasso)o.lasso.push(q);
  else if(o.rect)o.rect=[o.q[0],o.q[1],q[0]-o.q[0],q[1]-o.q[1]];
@@ -428,7 +447,8 @@ function move(e){
   else{n.w=Math.max(40,q[0]-src.x);if(n.k=='i')n.h=src.h*n.w/src.w}
   pg().items=o.before.map(i=>i===src?n:i);sel=n;o.changed=true;
  }
- drawPane(o.pane);
+ if(o.stroke&&o.drawn!=null)ink(o);
+ else if(!o.erase||pg().items.length!=had)drawPane(o.pane);
 }
 async function end(e){
  touches.delete(e.pointerId);
@@ -449,6 +469,8 @@ async function end(e){
   const gone=scratchOn&&o.stroke.t=='pen'&&scratched(o.stroke,pg().items);
   if(gone)pg().items=pg().items.filter(i=>!gone.has(i));else pg().items.push(o.stroke);
   commit(o.before);
+  /* непрозрачный штрих уже на экране, лист заново не рисуем */
+  if(!gone&&o.drawn!=null&&alphaOf(o.stroke)>=1)return buttons();
  }
  else if(o.erase){if(pg().items.length!=o.before.length)commit(o.before)}
  else if(o.changed)commit(o.before);
